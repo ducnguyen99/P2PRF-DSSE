@@ -1,0 +1,4 @@
+/home/ubuntu/Desktop/dsse/our/P2PRF/build/CMakeFiles/p2prf_private.dir
+/home/ubuntu/Desktop/dsse/our/P2PRF/build/CMakeFiles/p2prf_demo.dir
+/home/ubuntu/Desktop/dsse/our/P2PRF/build/CMakeFiles/edit_cache.dir
+/home/ubuntu/Desktop/dsse/our/P2PRF/build/CMakeFiles/rebuild_cache.dir

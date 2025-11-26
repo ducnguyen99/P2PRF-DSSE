@@ -1,0 +1,2 @@
+/usr/bin/ar qc libp2prf_private.a CMakeFiles/p2prf_private.dir/P2PRF/GGM/GGM.cpp.o CMakeFiles/p2prf_private.dir/P2PRF/Core/P2PRF.cpp.o
+/usr/bin/ranlib libp2prf_private.a

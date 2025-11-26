@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/p2prf_demo.dir/main.cpp.o -o p2prf_demo  libp2prf_private.a /usr/lib/x86_64-linux-gnu/libcrypto.so
