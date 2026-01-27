@@ -8,8 +8,9 @@ HDXTClient::HDXTClient(int ins_size, int del_size) {
     cnt_xedb = 1000;
 }
 
-void HDXTClient::update(OP op, const string& keyword, int ind, int cnt) {
-    if (CT.find(keyword) == CT.end()) {
+void HDXTClient::update(OP op, const vector<string>& list_keyword, int ind, int cnt) {
+  for(string keyword : list_keyword) {
+if (CT.find(keyword) == CT.end()) {
         // counter map
         CT[keyword] = -1;
     }
@@ -31,23 +32,50 @@ void HDXTClient::update(OP op, const string& keyword, int ind, int cnt) {
     uint8_t eyc[sizeof(encrypted_id)];
     memcpy(eyc, encrypted_id, sizeof(encrypted_id));
     TEDB->update(op, keyword, ind, eyc, sizeof(eyc));
+  }
 
-    uint8_t kw_id[keyword.size() + sizeof(int)];
-    memcpy(kw_id, (uint8_t*) keyword.c_str(), keyword.size());
-    memcpy(kw_id + keyword.size(), (uint8_t*) &ind, sizeof(int));
+  for(const auto& kw : KW_LIST) {
+    cout << "kw: " << kw << endl;
+    auto it = find(list_keyword.begin(), list_keyword.end(), kw);
+    uint8_t kw_id[kw.size() + sizeof(int)];
+    memcpy(kw_id, (uint8_t*) kw.c_str(), kw.size());
+    memcpy(kw_id + kw.size(), (uint8_t*) &ind, sizeof(int));
 
-    string kw_id_str((char *)kw_id, keyword.size() + sizeof(int));
-    for(const auto& [kw, val] : KW_LIST) {
-      if(ind < val) {
-        // cout << ind << "||" << kw << ": 1" << endl;
+    string kw_id_str((char *)kw_id, kw.size() + sizeof(int));
+    if (it != list_keyword.end())
+      {
+        cout << ind << "||" << kw << ": 1" << endl;
         XEDB->update(op, kw_id_str, 1, cnt_xedb);
-      } else {
-        // cout << ind << "||" << kw << ": 0" << endl;
-        // cout << "update2" << endl;
-        XEDB->update(op, kw_id_str, 0, cnt_xedb);
-
       }
-    }
+      else
+      {
+        cout << ind << "||" << kw << ": 0" << endl;
+        cout << "update2" << endl;
+        XEDB->update(op, kw_id_str, 0, cnt_xedb);
+      }
+  }
+    
+
+    // uint8_t kw_id[keyword.size() + sizeof(int)];
+    // memcpy(kw_id, (uint8_t*) keyword.c_str(), keyword.size());
+    // memcpy(kw_id + keyword.size(), (uint8_t*) &ind, sizeof(int));
+
+    // string kw_id_str((char *)kw_id, keyword.size() + sizeof(int));
+    // for(const auto& [kw, val] : KW_LIST) {
+    //   auto it = find(val.begin(), val.end(), ind);
+
+    //   if (it != val.end())
+    //   {
+    //     // cout << ind << "||" << kw << ": 1" << endl;
+    //     XEDB->update(op, kw_id_str, 1, cnt_xedb);
+    //   }
+    //   else
+    //   {
+    //     // cout << ind << "||" << kw << ": 0" << endl;
+    //     // cout << "update2" << endl;
+    //     XEDB->update(op, kw_id_str, 0, cnt_xedb);
+    //   }
+    // }
     
 }
 
@@ -134,12 +162,6 @@ vector<int> HDXTClient::search(int count, ...) {
         }
 
         d_key dk = XEDB->key_gen(kw_id_map, 1000);
-        // cout << "end keygen" << endl;
-        // cout << "DK" << endl;
-        // cout << dk.rand_num << endl;
-        // // cout << dk.list_label[0] << endl;
-        // cout << dk.key << endl;
-        // cout << "END DK" << endl;
 
         if (XEDB->search(dk)) final_res.emplace_back(ind);
       }

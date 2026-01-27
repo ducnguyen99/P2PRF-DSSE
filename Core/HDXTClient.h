@@ -4,6 +4,7 @@
 #include <PBC.h>
 #include "SSEClientHandler.h"
 #include "AUHMEClientHandler.h"
+#include <unordered_set>
 
 extern "C" {
 #include "CommonUtil.h"
@@ -26,14 +27,15 @@ private:
 
 
 public:
-  unordered_map<string, int> KW_LIST;
+  unordered_set<string> KW_LIST;
+  // unordered_map<string, vector<int>> KW_LIST;
   // state map
   unordered_map<string, int> CT;
   // counter state of XEDB
   int cnt_xedb;
   
   explicit HDXTClient(int ins_size, int del_size);
-  void update(OP op, const string &keyword, int ind, int cnt);
+  void update(OP op, const vector<string>& list_keyword, int ind, int cnt);
   vector<int> search(int count, ...);
       AUHMEClientHandler *XEDB;
 };

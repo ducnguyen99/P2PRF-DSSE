@@ -3,25 +3,16 @@
 #include "Core/HDXTClient.h"
 #include "P2PRF/Core/P2PRF.h"
 #include "Core/DSSEClient.h"
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <chrono>
+#include <algorithm>
 
 using namespace chrono;
 // ---- Helper functions to estimate storage -----------------------------
 
-// Estimate memory used by S2PEClientHandler (client-side only)
-static std::size_t estimate_XEDB_handler_bytes(const DSSEClient &client) {
-    std::size_t bytes = 0;
-
-    // The handler object itself
-    bytes += sizeof(*client.XEDB);
-
-    // AES keys + IV (4 * 16 bytes + 16 bytes)
-    bytes += 16 * 4;  // key1, key2, key3, iv
-
-    // pointer to server object already counted above
-    // (we do NOT include server-side storage here)
-
-    return bytes;
-}
 
 
 // Estimate storage for XEDB server-side XSet: xmap
@@ -114,20 +105,164 @@ static std::size_t estimate_XEDB_CT_bytes(const DSSEClient &client) {
 
     return bytes;
 }
-
+// simple trim helper (optional but nice)
+static inline void trim(string &s) {
+    // left trim
+    s.erase(s.begin(), find_if(s.begin(), s.end(),
+                               [](unsigned char ch) { return !std::isspace(ch); }));
+    // right trim
+    s.erase(find_if(s.rbegin(), s.rend(),
+                    [](unsigned char ch) { return !std::isspace(ch); }).base(),
+            s.end());
+}
 
 int main(int argc, char *argv[]) {
-    if (argc != 5) {
-        cout << "Incorrect Arguments" << endl;
-        cout << "The program needs to be run with ./SDSSECQS [w1 size] [w2 size] [Deletion Size]" << endl;
+  cout << "Testing construction time" << endl;
+
+
+  if (argc != 5)
+  {
+    cout << "Incorrect Arguments" << endl;
+    cout << "The program needs to be run with ./SDSSECQS [w1 size] [w2 size] [Deletion Size]" << endl;
+    return -1;
+  }
+
+   const char *filename = "enwiki_index0.csv";
+
+    // Open file
+    ifstream infile(filename);
+    if (!infile.is_open()) {
+        cerr << "Error: cannot open file " << filename << endl;
         return -1;
     }
+
+    DSSEClient client_1(1, 0);
+    int cnt1 = 1000;
+
+    long long start1 = duration_cast<microseconds>(
+            system_clock::now().time_since_epoch()).count();
+long long end1 = duration_cast<microseconds>(
+            system_clock::now().time_since_epoch()).count();
+long long total = 0;
+string line;
+while (std::getline(infile, line))
+{
+  if (line.empty())
+    continue;
+
+  stringstream ss(line);
+  string token;
+
+  // First token: document ID
+  if (!std::getline(ss, token, ','))
+  {
+    continue; // malformed line
+  }
+  trim(token);
+  if (token.empty())
+    continue;
+
+  int doc_id = stoi(token);
+
+  // Remaining tokens: keywords
+  while (std::getline(ss, token, ','))
+  {
+    trim(token);
+    if (token.empty())
+      continue;
+    start1 = duration_cast<microseconds>(system_clock::now().time_since_epoch()).count();
+    // token is a keyword like "discussion", "gas price", "meeting", ...
+    client_1.update(INS, token, doc_id, cnt1);
+    end1 = duration_cast<microseconds>(system_clock::now().time_since_epoch()).count();
+
+    total = total + (end1 - start1);
+  }
+    }
+
+    
+
+    infile.close(); 
+
+    cout << "S2PE insert: " << (float)(total) / 1000.0f << " ms" << endl;
+
+
+    std::size_t bytes_CT      = estimate_CT_bytes(client_1);
+    std::size_t bytes_XEDB_CT = estimate_XEDB_CT_bytes(client_1);
+    std::size_t bytes_total   = bytes_CT + bytes_XEDB_CT;
+
+    // cout << "\n=== Client State Storage (Approximate) ===" << endl;
+    // cout << "CT (unordered_map<string,int>): "
+    //      << bytes_CT << " bytes ("
+    //      << bytes_CT / 1024.0 << " KB)" << endl;
+
+    // cout << "XEDB_CT (unordered_map<int,state>): "
+    //      << bytes_XEDB_CT << " bytes ("
+    //      << bytes_XEDB_CT / 1024.0 << " KB)" << endl;
+
+    cout << "Total client-side state: "
+         << bytes_total << " bytes ("
+         << bytes_total / 1024.0 << " KB, "
+         << bytes_total / (1024.0 * 1024.0) << " MB)" << endl << endl;
+
+
+        
+  std::size_t bytes_XEDB_server = estimate_XEDB_server_bytes(client_1);
+
+  cout << "Total server-side (XEDB): "
+      << bytes_XEDB_server << " bytes ("
+      << bytes_XEDB_server / 1024.0 << " KB, "
+      << bytes_XEDB_server / (1024.0 * 1024.0) << " MB)" << endl;
 
     int w1_size = atoi(argv[1]);
     int xterm_size = atoi(argv[2]);
     int no_xterm = atoi(argv[3]);
     int del_size = atoi(argv[4]);
 
+    // DSSEClient client_1(1, del_size);
+    // int cnt = 1000;
+    // auto start = duration_cast<microseconds>(system_clock::now().time_since_epoch()).count();
+    // for (int i = 0; i < w1_size; i++) {
+    //   client_1.update(INS, "alice", i, cnt);
+    // }
+
+    // for (int i = 0; i < no_xterm; i++) {
+    //     //       int xterm_cnt = i % no_xterm;
+    //     // string xterm = "bob" + to_string(xterm_cnt);
+    //   string xterm = "bob" + to_string(i);
+    //   client_1.update(INS, xterm, i, cnt);
+
+    // }
+    // auto end = duration_cast<microseconds>(system_clock::now().time_since_epoch()).count();
+    // cout << "S2PE insert: " << (float) (end - start) / 1000 << " ms" << endl;
+
+            // ----------------- STORAGE MEASUREMENT (AFTER INSERTION) -----------------
+
+    // std::size_t bytes_CT      = estimate_CT_bytes(client_1);
+    // std::size_t bytes_XEDB_CT = estimate_XEDB_CT_bytes(client_1);
+    // std::size_t bytes_total   = bytes_CT + bytes_XEDB_CT;
+
+    // cout << "\n=== Client State Storage (Approximate) ===" << endl;
+    // cout << "CT (unordered_map<string,int>): "
+    //      << bytes_CT << " bytes ("
+    //      << bytes_CT / 1024.0 << " KB)" << endl;
+
+    // cout << "XEDB_CT (unordered_map<int,state>): "
+    //      << bytes_XEDB_CT << " bytes ("
+    //      << bytes_XEDB_CT / 1024.0 << " KB)" << endl;
+
+  //   cout << "Total client-side state: "
+  //        << bytes_total << " bytes ("
+  //        << bytes_total / 1024.0 << " KB, "
+  //        << bytes_total / (1024.0 * 1024.0) << " MB)" << endl << endl;
+
+
+        
+  // std::size_t bytes_XEDB_server = estimate_XEDB_server_bytes(client_1);
+
+  // cout << "Total server-side (XEDB): "
+  //     << bytes_XEDB_server << " bytes ("
+  //     << bytes_XEDB_server / 1024.0 << " KB, "
+  //     << bytes_XEDB_server / (1024.0 * 1024.0) << " MB)" << endl;
     
     DSSEClient client(1, del_size);
     int cnt = 1000;
@@ -136,51 +271,38 @@ int main(int argc, char *argv[]) {
       client.update(INS, "alice", i, cnt);
     }
 
-
     for (int i = 0; i < no_xterm; i++) {
       string xterm = "bob" + to_string(i);
-      for (int i = 0; i < xterm_size; i++)
+
+      for (int j = 0; j < xterm_size; j++)
       {
-        client.update(INS, xterm, i, cnt);
+        client.update(INS, xterm, j, cnt);
       }
     }
     // client.XEDB->server->debug_dump();
     auto end = duration_cast<microseconds>(system_clock::now().time_since_epoch()).count();
-    cout << "S2PE insert: " << (float) (end - start) / 1000 << " ms" << endl;
+  //   cout << "S2PE insert: " << (float) (end - start) / 1000 << " ms" << endl;
 
-        // ----------------- STORAGE MEASUREMENT (AFTER INSERTION) -----------------
+  //       // ----------------- STORAGE MEASUREMENT (AFTER INSERTION) -----------------
 
-    std::size_t bytes_CT      = estimate_CT_bytes(client);
-    std::size_t bytes_XEDB_CT = estimate_XEDB_CT_bytes(client);
-    std::size_t bytes_total   = bytes_CT + bytes_XEDB_CT;
-
-    cout << "\n=== Client State Storage (Approximate) ===" << endl;
-    cout << "CT (unordered_map<string,int>): "
-         << bytes_CT << " bytes ("
-         << bytes_CT / 1024.0 << " KB)" << endl;
-
-    cout << "XEDB_CT (unordered_map<int,state>): "
-         << bytes_XEDB_CT << " bytes ("
-         << bytes_XEDB_CT / 1024.0 << " KB)" << endl;
-
-    cout << "Total client-side state: "
-         << bytes_total << " bytes ("
-         << bytes_total / 1024.0 << " KB, "
-         << bytes_total / (1024.0 * 1024.0) << " MB)" << endl << endl;
+  //      std::size_t bytes_CT      = estimate_CT_bytes(client);
+  //   std::size_t bytes_XEDB_CT = estimate_XEDB_CT_bytes(client);
+  //   std::size_t bytes_total   = bytes_CT + bytes_XEDB_CT;
 
 
-         
-  std::size_t bytes_XEDB_client = estimate_XEDB_handler_bytes(client);
-  std::size_t bytes_XEDB_server = estimate_XEDB_server_bytes(client);
+  //   cout << "Total client-side state: "
+  //        << bytes_total << " bytes ("
+  //        << bytes_total / 1024.0 << " KB, "
+  //        << bytes_total / (1024.0 * 1024.0) << " MB)" << endl << endl;
 
-  cout << "XEDB Client Handler: "
-      << bytes_XEDB_client << " bytes ("
-      << bytes_XEDB_client / 1024.0 << " KB)" << endl;
 
-  cout << "XEDB Server XSet Storage: "
-      << bytes_XEDB_server << " bytes ("
-      << bytes_XEDB_server / 1024.0 << " KB, "
-      << bytes_XEDB_server / (1024.0 * 1024.0) << " MB)" << endl;
+        
+  // std::size_t bytes_XEDB_server = estimate_XEDB_server_bytes(client);
+
+  // cout << "Total server-side (XEDB): "
+  //     << bytes_XEDB_server << " bytes ("
+  //     << bytes_XEDB_server / 1024.0 << " KB, "
+  //     << bytes_XEDB_server / (1024.0 * 1024.0) << " MB)" << endl;
 
 
 
@@ -193,7 +315,7 @@ int main(int argc, char *argv[]) {
     // // end = duration_cast<microseconds>(system_clock::now().time_since_epoch()).count();
     // // cout << (float) (end - start) / 2 / (float) del_size << " us per deletion" << endl;
 
-    // // search the database, two conjunctive search
+    // search the database, two conjunctive search
   
 
     // start = duration_cast<microseconds>(system_clock::now().time_since_epoch()).count();

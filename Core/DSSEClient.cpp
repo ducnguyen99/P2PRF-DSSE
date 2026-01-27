@@ -46,36 +46,6 @@ void DSSEClient::update(OP op, const std::string& keyword, int ind, int cnt) {
 }
 
 
-// void DSSEClient::update(OP op, const string& keyword, int ind, int cnt) {
-//     if (CT.find(keyword) == CT.end()) {
-//         // counter map
-//         CT[keyword].cnt = 1;
-//         CT[keyword].seed = {0};
-//         CT[keyword].list = {};
-//     };
-
-//     // generate the key for w
-//     uint8_t K_w[DIGEST_SIZE];
-//     hmac_digest((unsigned char *) keyword.c_str(), keyword.size(), K, AES_BLOCK_SIZE, K_w);
-
-//     // compute TSet values
-//     // encrypt the id
-//     uint8_t encrypted_id[AES_BLOCK_SIZE + sizeof(int)];
-//     memcpy(encrypted_id, iv, AES_BLOCK_SIZE);
-//     aes_encrypt((uint8_t*) &ind, sizeof(int),
-//                 K_w, encrypted_id,
-//                 encrypted_id + AES_BLOCK_SIZE);
-//     uint8_t eyc[sizeof(encrypted_id)];
-//     memcpy(eyc, encrypted_id, sizeof(encrypted_id));
-//     TEDB->update(op, keyword, ind, eyc, sizeof(eyc));
-
-//     state tmp = XEDB->update(op, keyword, ind, CT[keyword]);
-//     CT[keyword].cnt = tmp.cnt;
-//     CT[keyword].list = tmp.list;
-//     CT[keyword].seed = tmp.seed;
-
-
-// }
 
 vector<int> DSSEClient::search(int count, ...) {
     vector<int> tset_res;
